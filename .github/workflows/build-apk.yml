@@ -25,9 +25,29 @@ jobs:
         with:
           gradle-version: '8.7'
       - name: Build Debug APK
-        run: gradle assembleDebug --stacktrace
+        run: |
+          PROJECT_DIR=$(find . -maxdepth 3 -name "settings.gradle.kts" -printf '%h\n' | head -n 1)
+          if [ -z "$PROJECT_DIR" ]; then
+            ZIP_FILE=$(find . -maxdepth 2 -name "*.zip" | head -n 1)
+            if [ -n "$ZIP_FILE" ]; then
+              echo "Unzipping $ZIP_FILE ..."
+              mkdir -p project_src
+              unzip -o "$ZIP_FILE" -d project_src
+              PROJECT_DIR=$(find project_src -maxdepth 3 -name "settings.gradle.kts" -printf '%h\n' | head -n 1)
+            fi
+          fi
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "ERROR: settings.gradle.kts বা .zip ফাইল পাওয়া যায়নি!"
+            ls -la
+            exit 1
+          fi
+          echo "Building Android project in: $PROJECT_DIR"
+          cd "$PROJECT_DIR"
+          gradle assembleDebug --stacktrace
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/out/app-debug.apk"
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: msgplus-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: out/app-debug.apk
